@@ -75,7 +75,7 @@ Right-click the icon:
 ## Day folder colours
 
 Today's folder, yesterday's and the older ones get three different icons —
-purple, amber, brick red — so a glance tells you which days you have not been
+purple, green, brick red — so a glance tells you which days you have not been
 through yet. Names are never changed, so sorting, the move history and Undo are
 unaffected.
 

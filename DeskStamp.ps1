@@ -252,7 +252,7 @@ $script:Timer.add_Tick({
         }
 
         # ricontrollo periodico: serve al cambio di giornata, quando la cartella
-        # di ieri deve passare ad ambra e quella prima ancora a rosso
+        # di ieri deve passare al verde e quella prima ancora a rosso
         $script:GiriDaIcone++
         if ($script:GiriDaIcone -ge 60) {
             $script:GiriDaIcone = 0

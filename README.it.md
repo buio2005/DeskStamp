@@ -72,7 +72,7 @@ Non ti fidi ancora? Lancia `Dry-Run.cmd`: apre una finestra e scrive cosa
 ## I colori delle giornate
 
 La cartella di oggi, quella di ieri e le più vecchie ricevono tre icone diverse
-— viola, ambra, rosso mattone — così a colpo d'occhio sai quali giornate non hai
+— viola, verde, rosso mattone — così a colpo d'occhio sai quali giornate non hai
 ancora passato in rassegna. I nomi non vengono mai toccati: ordinamento, registro
 degli spostamenti e annulla restano come sono.
 
