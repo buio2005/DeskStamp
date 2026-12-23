@@ -2,9 +2,9 @@
 <#
     DeskStamp - Core
     ------------------------------------------------------------------
-    VERSIONE 1.1.0 - questo e' l'unico punto in cui va aggiornata:
+    VERSIONE 1.1.1 - questo e' l'unico punto in cui va aggiornata:
     tutti gli altri script la leggono da $script:Versione.
-    VERSION 1.1.0 - the only place to update it.
+    VERSION 1.1.1 - the only place to update it.
     Funzioni condivise dai tre script. Non si lancia da solo.
     Shared functions. Not meant to be run on its own.
 
@@ -12,7 +12,7 @@
     del programma, poi fare:  . (Join-Path $script:Radice 'DeskStamp-Core.ps1')
 #>
 
-$script:Versione = '1.1.0'
+$script:Versione = '1.1.1'
 
 if (-not $script:Radice) { $script:Radice = $PSScriptRoot }
 
@@ -235,13 +235,26 @@ function Get-FasciaCartella([string]$nome) {
 
 # Avvisa Esplora file che la cartella e' cambiata, altrimenti tiene in memoria
 # la vecchia icona e l'aggiornamento non si vede subito.
-function Aggiorna-Esplora([string]$percorso) {
+function Use-Shell32 {
     if (-not ('Native.Shell' -as [type])) {
         Add-Type -Namespace Native -Name Shell -MemberDefinition @'
 [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
 public static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2);
 '@
     }
+}
+
+# Dice a Windows di buttare via le immagini delle icone che tiene in memoria.
+# Serve quando i file .ico vengono sostituiti: il percorso resta lo stesso, e
+# senza questo Esplora file continuerebbe a disegnare le icone vecchie.
+function Reset-CacheIcone {
+    Use-Shell32
+    # SHCNE_ASSOCCHANGED = 0x08000000, SHCNF_IDLIST = 0x0000
+    [Native.Shell]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)
+}
+
+function Aggiorna-Esplora([string]$percorso) {
+    Use-Shell32
     $puntatore = [Runtime.InteropServices.Marshal]::StringToHGlobalUni($percorso)
     try {
         # SHCNE_UPDATEDIR = 0x00001000, SHCNF_PATHW = 0x0005
@@ -261,10 +274,17 @@ function Set-IconaCartella([string]$percorso, [string]$fascia) {
     if (-not (Test-Path -LiteralPath $icona)) { return }
     $ini  = Join-Path $percorso 'desktop.ini'
     $riga = 'IconResource={0},0' -f $icona
-    # se e' gia' quella giusta non tocchiamo niente: evita di far sfarfallare le icone
+    # Se la riga e' gia' quella giusta non tocchiamo niente, per non far
+    # sfarfallare le icone. Eccezione: se il file .ico e' stato sostituito dopo,
+    # il percorso non cambia ma l'immagine si', e Windows continuerebbe a
+    # disegnare quella vecchia. In quel caso riscriviamo apposta.
     if (Test-Path -LiteralPath $ini) {
         $attuale = @(Get-Content -LiteralPath $ini -ErrorAction SilentlyContinue)
-        if ($attuale -contains $riga) { return }
+        if ($attuale -contains $riga) {
+            $dataIni   = (Get-Item -LiteralPath $ini   -Force).LastWriteTimeUtc
+            $dataIcona = (Get-Item -LiteralPath $icona -Force).LastWriteTimeUtc
+            if ($dataIcona -le $dataIni) { return }
+        }
     }
     try {
         if (Test-Path -LiteralPath $ini) {
@@ -276,6 +296,7 @@ function Set-IconaCartella([string]$percorso, [string]$fascia) {
         # Windows cerca desktop.ini solo nelle cartelle marcate di sistema
         $cartella = Get-Item -LiteralPath $percorso -Force
         $cartella.Attributes = $cartella.Attributes -bor [IO.FileAttributes]::System
+        $script:IconeCambiate = $true
         Aggiorna-Esplora $percorso
     } catch {
         Scrivi (T 'log.iconError' (Split-Path -Leaf $percorso) $_.Exception.Message) 'Red'
@@ -285,9 +306,15 @@ function Set-IconaCartella([string]$percorso, [string]$fascia) {
 function Update-IconeCartelle {
     if ($script:Simulazione) { return }
     if (-not $script:ColoraGiornate) { return }
+    $script:IconeCambiate = $false
     foreach ($c in (Get-CartelleGiornata)) {
         $fascia = Get-FasciaCartella $c.Name
         if ($fascia) { Set-IconaCartella $c.FullName $fascia }
+    }
+    # una sola volta per giro, e solo se qualcosa e' cambiato davvero
+    if ($script:IconeCambiate) {
+        $script:IconeCambiate = $false
+        Reset-CacheIcone
     }
 }
 

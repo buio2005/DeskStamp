@@ -86,7 +86,9 @@ Turning **Colour the day folders** off in the menu removes both and leaves every
 folder exactly as it was.
 
 - **To change the colours**, replace the three files in `icons/`, keeping their
-  names: `day-today.ico`, `day-yesterday.ico`, `day-older.ico`.
+  names: `day-today.ico`, `day-yesterday.ico`, `day-older.ico`. DeskStamp notices
+  the swap at its next start and asks Windows to drop the icons it has cached,
+  which it otherwise keeps showing.
 - **To change when a day counts as old**, edit `Get-FasciaCartella` in
   `DeskStamp-Core.ps1`.
 

@@ -83,7 +83,9 @@ entrambe le cose. Togliendo la spunta a **Colora le giornate** nel menu le
 rimuove e lascia le cartelle esattamente com'erano.
 
 - **Per cambiare i colori**, sostituisci i tre file dentro `icons/` mantenendo i
-  nomi: `day-today.ico`, `day-yesterday.ico`, `day-older.ico`.
+  nomi: `day-today.ico`, `day-yesterday.ico`, `day-older.ico`. DeskStamp se ne
+  accorge al primo avvio successivo e chiede a Windows di dimenticare le icone
+  che tiene in memoria, altrimenti continuerebbe a mostrare le vecchie.
 - **Per cambiare da quando una giornata è "vecchia"**, modifica
   `Get-FasciaCartella` dentro `DeskStamp-Core.ps1`.
 
