@@ -2,9 +2,9 @@
 <#
     DeskStamp - Core
     ------------------------------------------------------------------
-    VERSIONE 1.0.1 - questo e' l'unico punto in cui va aggiornata:
+    VERSIONE 1.1.0 - questo e' l'unico punto in cui va aggiornata:
     tutti gli altri script la leggono da $script:Versione.
-    VERSION 1.0.1 - the only place to update it.
+    VERSION 1.1.0 - the only place to update it.
     Funzioni condivise dai tre script. Non si lancia da solo.
     Shared functions. Not meant to be run on its own.
 
@@ -12,11 +12,12 @@
     del programma, poi fare:  . (Join-Path $script:Radice 'DeskStamp-Core.ps1')
 #>
 
-$script:Versione = '1.0.1'
+$script:Versione = '1.1.0'
 
 if (-not $script:Radice) { $script:Radice = $PSScriptRoot }
 
 $script:CartellaLingue   = Join-Path $script:Radice 'lang'
+$script:CartellaIcone    = Join-Path $script:Radice 'icons'
 $script:FileImpostazioni = Join-Path $script:Radice 'deskstamp-settings.txt'
 $script:FileEsclusioni   = Join-Path $script:Radice 'exclusions.txt'
 $script:FileRegistro     = Join-Path $script:Radice 'deskstamp-moves.txt'
@@ -32,18 +33,35 @@ $script:SecondiStabilita = 3
 
 # ================================================================== lingua
 
-function Get-LinguaSalvata {
-    if (Test-Path -LiteralPath $script:FileImpostazioni) {
-        foreach ($r in @(Get-Content -LiteralPath $script:FileImpostazioni -Encoding UTF8)) {
-            if ($r -match '^\s*language\s*=\s*([A-Za-z]{2})') { return $Matches[1].ToLower() }
-        }
+# Le impostazioni stanno tutte in deskstamp-settings.txt, una per riga,
+# nella forma  chiave = valore
+function Get-Impostazione([string]$chiave) {
+    if (-not (Test-Path -LiteralPath $script:FileImpostazioni)) { return $null }
+    $modello = '^\s*' + [regex]::Escape($chiave) + '\s*=\s*(.+?)\s*$'
+    foreach ($r in @(Get-Content -LiteralPath $script:FileImpostazioni -Encoding UTF8)) {
+        if ($r -match $modello) { return $Matches[1] }
     }
     return $null
 }
 
-function Save-Lingua([string]$codice) {
-    "language = $codice" | Set-Content -LiteralPath $script:FileImpostazioni -Encoding UTF8
+function Save-Impostazione([string]$chiave, [string]$valore) {
+    $modello = '^\s*' + [regex]::Escape($chiave) + '\s*='
+    $righe = @()
+    if (Test-Path -LiteralPath $script:FileImpostazioni) {
+        $righe = @(Get-Content -LiteralPath $script:FileImpostazioni -Encoding UTF8 |
+                   Where-Object { $_ -notmatch $modello })
+    }
+    $righe += ('{0} = {1}' -f $chiave, $valore)
+    $righe | Set-Content -LiteralPath $script:FileImpostazioni -Encoding UTF8
 }
+
+function Get-LinguaSalvata {
+    $v = Get-Impostazione 'language'
+    if ($v -and $v -match '^[A-Za-z]{2}$') { return $v.ToLower() }
+    return $null
+}
+
+function Save-Lingua([string]$codice) { Save-Impostazione 'language' $codice }
 
 # Legge un file lang\xx.txt fatto di righe "chiave = testo".
 function Import-Lingua([string]$codice) {
@@ -85,6 +103,8 @@ if (-not $codiceIniziale) {
     if (-not (Test-Path -LiteralPath (Join-Path $script:CartellaLingue "$codiceIniziale.txt"))) { $codiceIniziale = 'en' }
 }
 Set-Lingua $codiceIniziale
+
+$script:ColoraGiornate = ((Get-Impostazione 'folder_colors') -ne 'off')
 
 # ================================================================== regole
 
@@ -185,6 +205,107 @@ function Segnala-Ignorato([string]$percorso, [string]$nome, [string]$motivo) {
     if (-not $script:Ignorati.ContainsKey($percorso)) {
         $script:Ignorati[$percorso] = $true
         Scrivi (T 'log.ignored' $motivo $nome) 'DarkGray'
+    }
+}
+
+# =========================================== colore delle cartelle di giornata
+#
+# Windows non sa colorare una cartella: sa pero' usare un'icona personalizzata,
+# indicata in un file desktop.ini scritto dentro la cartella stessa. Qui dentro
+# si decide quale icona tocca a quale giornata.
+#
+# PER CAMBIARE I COLORI: sostituisci i tre file in icons\ mantenendo i nomi.
+# PER CAMBIARE LE SOGLIE: modifica Get-FasciaCartella qui sotto.
+
+$script:ColoraGiornate = $true   # valorizzata all'avvio dalle impostazioni
+
+# Dal nome della cartella (che comincia sempre con la data) ricava la fascia.
+function Get-FasciaCartella([string]$nome) {
+    if ($nome.Length -lt 10) { return $null }
+    $d = [datetime]::MinValue
+    $ok = [datetime]::TryParseExact($nome.Substring(0, 10), 'yyyy-MM-dd',
+            [Globalization.CultureInfo]::InvariantCulture,
+            [Globalization.DateTimeStyles]::None, [ref]$d)
+    if (-not $ok) { return $null }
+    $giorni = ([datetime]::Today - $d.Date).Days
+    if ($giorni -le 0) { return 'today' }
+    if ($giorni -eq 1) { return 'yesterday' }
+    return 'older'
+}
+
+# Avvisa Esplora file che la cartella e' cambiata, altrimenti tiene in memoria
+# la vecchia icona e l'aggiornamento non si vede subito.
+function Aggiorna-Esplora([string]$percorso) {
+    if (-not ('Native.Shell' -as [type])) {
+        Add-Type -Namespace Native -Name Shell -MemberDefinition @'
+[DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+public static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2);
+'@
+    }
+    $puntatore = [Runtime.InteropServices.Marshal]::StringToHGlobalUni($percorso)
+    try {
+        # SHCNE_UPDATEDIR = 0x00001000, SHCNF_PATHW = 0x0005
+        [Native.Shell]::SHChangeNotify(0x00001000, 0x0005, $puntatore, [IntPtr]::Zero)
+    } finally {
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($puntatore)
+    }
+}
+
+function Get-CartelleGiornata {
+    @(Get-ChildItem -LiteralPath $script:Desktop -Force -Directory -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -match $script:RegexCartellaGiorno })
+}
+
+function Set-IconaCartella([string]$percorso, [string]$fascia) {
+    $icona = Join-Path $script:CartellaIcone ('day-{0}.ico' -f $fascia)
+    if (-not (Test-Path -LiteralPath $icona)) { return }
+    $ini  = Join-Path $percorso 'desktop.ini'
+    $riga = 'IconResource={0},0' -f $icona
+    # se e' gia' quella giusta non tocchiamo niente: evita di far sfarfallare le icone
+    if (Test-Path -LiteralPath $ini) {
+        $attuale = @(Get-Content -LiteralPath $ini -ErrorAction SilentlyContinue)
+        if ($attuale -contains $riga) { return }
+    }
+    try {
+        if (Test-Path -LiteralPath $ini) {
+            (Get-Item -LiteralPath $ini -Force).Attributes = [IO.FileAttributes]::Normal
+        }
+        @('[.ShellClassInfo]', $riga, 'ConfirmFileOp=0') |
+            Set-Content -LiteralPath $ini -Encoding Unicode
+        (Get-Item -LiteralPath $ini -Force).Attributes = 'Hidden, System'
+        # Windows cerca desktop.ini solo nelle cartelle marcate di sistema
+        $cartella = Get-Item -LiteralPath $percorso -Force
+        $cartella.Attributes = $cartella.Attributes -bor [IO.FileAttributes]::System
+        Aggiorna-Esplora $percorso
+    } catch {
+        Scrivi (T 'log.iconError' (Split-Path -Leaf $percorso) $_.Exception.Message) 'Red'
+    }
+}
+
+function Update-IconeCartelle {
+    if ($script:Simulazione) { return }
+    if (-not $script:ColoraGiornate) { return }
+    foreach ($c in (Get-CartelleGiornata)) {
+        $fascia = Get-FasciaCartella $c.Name
+        if ($fascia) { Set-IconaCartella $c.FullName $fascia }
+    }
+}
+
+# Rimette le cartelle come erano: toglie desktop.ini e l'attributo di sistema.
+function Remove-IconeCartelle {
+    foreach ($c in (Get-CartelleGiornata)) {
+        $ini = Join-Path $c.FullName 'desktop.ini'
+        try {
+            if (Test-Path -LiteralPath $ini) {
+                (Get-Item -LiteralPath $ini -Force).Attributes = [IO.FileAttributes]::Normal
+                Remove-Item -LiteralPath $ini -Force
+            }
+            $cartella = Get-Item -LiteralPath $c.FullName -Force
+            $cartella.Attributes = $cartella.Attributes -band (-bnot [IO.FileAttributes]::System)
+            Aggiorna-Esplora $c.FullName
+        } catch {
+            Scrivi (T 'log.iconError' $c.Name $_.Exception.Message) 'Red'
+        }
     }
 }
 

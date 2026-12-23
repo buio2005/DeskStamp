@@ -64,9 +64,28 @@ Non ti fidi ancora? Lancia `Dry-Run.cmd`: apre una finestra e scrive cosa
 | Modifica le esclusioni | Apre `exclusions.txt` |
 | Rileggi le esclusioni | Applica le modifiche senza riavviare |
 | Apri il diario | Mostra cosa ha fatto DeskStamp |
+| Colora le giornate | Tre icone secondo l'età: oggi, ieri, più vecchie |
 | Lingua / Language | Cambia lingua, la scelta viene ricordata |
 | Avvia con Windows | Lo fa partire all'accensione |
 | Esci | Lo chiude |
+
+## I colori delle giornate
+
+La cartella di oggi, quella di ieri e le più vecchie ricevono tre icone diverse
+— viola, ambra, rosso mattone — così a colpo d'occhio sai quali giornate non hai
+ancora passato in rassegna. I nomi non vengono mai toccati: ordinamento, registro
+degli spostamenti e annulla restano come sono.
+
+Windows non sa colorare una cartella: sa usare un'icona personalizzata, indicata
+in un file nascosto `desktop.ini` scritto dentro la cartella, che però Windows
+legge solo se la cartella è marcata come cartella di sistema. DeskStamp scrive
+entrambe le cose. Togliendo la spunta a **Colora le giornate** nel menu le
+rimuove e lascia le cartelle esattamente com'erano.
+
+- **Per cambiare i colori**, sostituisci i tre file dentro `icons/` mantenendo i
+  nomi: `day-today.ico`, `day-yesterday.ico`, `day-older.ico`.
+- **Per cambiare da quando una giornata è "vecchia"**, modifica
+  `Get-FasciaCartella` dentro `DeskStamp-Core.ps1`.
 
 ## Lingua
 

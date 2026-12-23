@@ -23,6 +23,9 @@ log.paused = Messo in pausa
 log.resumed = Ripreso
 log.autostartOn = Avvio automatico attivato
 log.autostartOff = Avvio automatico disattivato
+log.folderColorsOn = Colori delle giornate attivati
+log.folderColorsOff = Colori delle giornate disattivati, cartelle ripristinate
+log.iconError = Non sono riuscito a colorare {0}: {1}
 log.quit = Chiuso dall'utente
 log.languageChanged = Lingua cambiata: {0}
 
@@ -43,6 +46,7 @@ menu.reloadExclusions = Rileggi le esclusioni
 menu.reloadExclusionsCount = Rileggi le esclusioni ({0} regole)
 menu.openLog = Apri il diario
 menu.language = Lingua / Language
+menu.folderColors = Colora le giornate
 menu.autostart = Avvia con Windows
 menu.quit = Esci
 

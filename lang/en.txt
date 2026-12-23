@@ -23,6 +23,9 @@ log.paused = Paused
 log.resumed = Resumed
 log.autostartOn = Start with Windows enabled
 log.autostartOff = Start with Windows disabled
+log.folderColorsOn = Day folder colours enabled
+log.folderColorsOff = Day folder colours disabled, folders restored
+log.iconError = Could not colour {0}: {1}
 log.quit = Closed by the user
 log.languageChanged = Language changed: {0}
 
@@ -43,6 +46,7 @@ menu.reloadExclusions = Reload exclusions
 menu.reloadExclusionsCount = Reload exclusions ({0} rules)
 menu.openLog = Open the log
 menu.language = Lingua / Language
+menu.folderColors = Colour the day folders
 menu.autostart = Start with Windows
 menu.quit = Quit
 

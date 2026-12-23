@@ -67,9 +67,28 @@ Right-click the icon:
 | Edit exclusions | Opens `exclusions.txt` |
 | Reload exclusions | Applies your edits without restarting |
 | Open the log | Shows what DeskStamp has been doing |
+| Colour the day folders | Three icons by age: today, yesterday, older |
 | Lingua / Language | Switches language, remembered for next time |
 | Start with Windows | Runs DeskStamp at login |
 | Quit | Closes it |
+
+## Day folder colours
+
+Today's folder, yesterday's and the older ones get three different icons —
+purple, amber, brick red — so a glance tells you which days you have not been
+through yet. Names are never changed, so sorting, the move history and Undo are
+unaffected.
+
+Windows has no notion of a folder colour: what it has is a custom icon,
+declared in a hidden `desktop.ini` file written inside the folder, which Windows
+only reads if the folder is marked as a system folder. DeskStamp writes both.
+Turning **Colour the day folders** off in the menu removes both and leaves every
+folder exactly as it was.
+
+- **To change the colours**, replace the three files in `icons/`, keeping their
+  names: `day-today.ico`, `day-yesterday.ico`, `day-older.ico`.
+- **To change when a day counts as old**, edit `Get-FasciaCartella` in
+  `DeskStamp-Core.ps1`.
 
 ## Language
 
@@ -95,6 +114,7 @@ language keeps every existing folder recognised and sorted.
 | `Start-DeskStamp.cmd`, `Dry-Run.cmd`, `Undo.cmd` | Launchers |
 | `lang/*.txt` | Translations |
 | `deskstamp.ico` | The application icon |
+| `icons/day-*.ico` | The three day folder icons |
 | `exclusions.txt` | Your exceptions |
 | `deskstamp-log.txt`, `deskstamp-moves.txt`, `deskstamp-snapshot.txt`, `deskstamp-settings.txt` | Generated at runtime, not tracked by Git |
 

@@ -151,6 +151,23 @@ $script:VoceLog.add_Click({ if (Test-Path -LiteralPath $script:FileLog) { Start-
 
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
 
+$script:VoceColori = New-Object System.Windows.Forms.ToolStripMenuItem
+$script:VoceColori.Checked = $script:ColoraGiornate
+$script:VoceColori.add_Click({
+    $script:ColoraGiornate = -not $script:ColoraGiornate
+    $script:VoceColori.Checked = $script:ColoraGiornate
+    Save-Impostazione 'folder_colors' $(if ($script:ColoraGiornate) { 'on' } else { 'off' })
+    if ($script:ColoraGiornate) {
+        Update-IconeCartelle
+        Scrivi (T 'log.folderColorsOn')
+    } else {
+        # spegnendo si ripulisce: le cartelle tornano come erano
+        Remove-IconeCartelle
+        Scrivi (T 'log.folderColorsOff')
+    }
+})
+[void]$menu.Items.Add($script:VoceColori)
+
 # sottomenu delle lingue: si costruisce da solo leggendo la cartella lang
 $script:VoceLingua = New-Object System.Windows.Forms.ToolStripMenuItem
 $script:VociLingua = @()
@@ -205,6 +222,7 @@ function Aggiorna-TestiMenu {
     $script:VoceEsclusioni.Text = T 'menu.editExclusions'
     $script:VoceRicarica.Text   = T 'menu.reloadExclusionsCount' $script:Esclusioni.Count
     $script:VoceLog.Text        = T 'menu.openLog'
+    $script:VoceColori.Text     = T 'menu.folderColors'
     $script:VoceLingua.Text     = T 'menu.language'
     $script:VoceAvvio.Text      = T 'menu.autostart'
     $script:VoceEsci.Text       = T 'menu.quit'
@@ -218,6 +236,9 @@ $script:Icona.add_MouseDoubleClick({
 })
 
 # --- il timer che fa girare tutto -------------------------------------------
+$script:GiriDaIcone = 0
+Update-IconeCartelle
+
 $script:Timer = New-Object System.Windows.Forms.Timer
 $script:Timer.Interval = 2000
 $script:Timer.add_Tick({
@@ -226,6 +247,16 @@ $script:Timer.add_Tick({
         if ($script:CartellaNuova) {
             $script:Icona.ShowBalloonTip(4000, 'DeskStamp', (T 'balloon.dayFolder' $script:CartellaNuova), [System.Windows.Forms.ToolTipIcon]::Info)
             $script:CartellaNuova = $null
+            Update-IconeCartelle
+            $script:GiriDaIcone = 0
+        }
+
+        # ricontrollo periodico: serve al cambio di giornata, quando la cartella
+        # di ieri deve passare ad ambra e quella prima ancora a rosso
+        $script:GiriDaIcone++
+        if ($script:GiriDaIcone -ge 60) {
+            $script:GiriDaIcone = 0
+            Update-IconeCartelle
         }
         $script:Icona.Text = if ($script:InPausa) { T 'tray.paused' }
                              elseif ($script:Spostati -gt 0) { T 'tray.activeCount' $script:Spostati }
